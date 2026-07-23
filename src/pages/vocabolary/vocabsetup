@@ -1,0 +1,394 @@
+import axios from "axios";
+import React, { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+
+const VocabularySetup = () => {
+  const [vocabularies, setVocabularies] = useState([]);
+  const [formData, setFormData] = useState({
+    idCategorys: "",
+    title: "",
+    image: null,
+    types: "",
+    forWhom: "",
+    numberOfWords: "",
+  });
+  const [editId, setEditId] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [updateDialog, setUpdateDialog] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState(false);
+  const [selectedVocab, setSelectedVocab] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [categorys, setCategorys] = useState([]);
+  const axiosInstance = axios.create({
+    baseURL: import.meta.env.VITE_BASE_URL,
+  });
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setFormData({ ...formData, image: file });
+      setImagePreview(URL.createObjectURL(file));
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      if (
+        !formData.idCategorys ||
+        !formData.title ||
+        !formData.image ||
+        !formData.types ||
+        !formData.forWhom ||
+        !formData.numberOfWords
+      ) {
+        toast.error("Something is missing");
+        return;
+      }
+
+      setLoading(true);
+
+      const formDataToSend = new FormData();
+      formDataToSend.append("category", formData.idCategorys);
+      formDataToSend.append("title", formData.title);
+      formDataToSend.append("label", formData.types);
+      formDataToSend.append("whoTakes", formData.forWhom);
+      formDataToSend.append("numberOfWords", formData.numberOfWords);
+
+      if (formData.image) {
+        formDataToSend.append("image", formData.image);
+      }
+
+      const url = editId
+        ? `/vocabs/updateVocabs/${editId}`
+        : "/vocabs/postVocabs";
+      const method = editId ? "put" : "post";
+
+      const response = await axiosInstance({
+        url,
+        method,
+        data: formDataToSend,
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      if (editId) {
+        setVocabularies(
+          vocabularies.map((vocab) =>
+            vocab.id === editId ? { ...formData, id: editId } : vocab
+          )
+        );
+        setEditId(null);
+        toast.success("Vocabulary updated successfully");
+      } else {
+        setVocabularies([
+          ...vocabularies,
+          { ...formData, id: response.data.id },
+        ]);
+        toast.success("Vocabulary added successfully");
+      }
+
+      // Reset Form
+      setFormData({
+        idCategorys: "",
+        title: "",
+        image: null,
+        types: "",
+        forWhom: "",
+        numberOfWords: "",
+      });
+      setImagePreview(null);
+    } catch (error) {
+      console.error("Error:", error);
+      toast.error("An error occurred. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEdit = (vocab) => {
+    setFormData(vocab);
+    setEditId(vocab.id);
+    setImagePreview(vocab.image ? vocab.image : null);
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      setLoading(true);
+      await axiosInstance.delete(`/vocabs/deleteVocabs/${id}`);
+      setVocabularies(vocabularies.filter((vocab) => vocab.id !== id));
+      setSelectedVocab(null);
+    } catch (error) {
+      console.error("Error:", error);
+      alert("An error occurred while deleting the vocabulary.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const deleteConfirmationDialog = (id) => {
+    setSelectedVocab(id);
+    setDeleteDialog(true);
+  };
+
+  const updateConfirmationDialog = (vocab) => {
+    setSelectedVocab(vocab);
+    setUpdateDialog(true);
+  };
+
+  const getAllCategory = async () => {
+    try {
+      const response = await axiosInstance.get("/categorys/getAll");
+      const categoryData = response.data;
+      setCategorys(categoryData);
+    } catch (error) {
+      console.log("Error in getAll Category api for VocabSetup page", error);
+    }
+  };
+
+  const fetchVocabSetupdata = async () => {
+    try {
+      const response = await axiosInstance.get("/vocabs/getAll");
+      const categoryData = response.data;
+      setVocabularies(categoryData);
+    } catch (error) {
+      console.log("Error in getAll Category api for VocabSetup page", error);
+    }
+  };
+
+  useEffect(() => {
+    getAllCategory();
+    fetchVocabSetupdata();
+  }, []);
+
+  console.log("vocab", formData);
+  console.log("category", categorys);
+
+  return (
+    <div className="w-full min-h-screen bg-gray-100 p-8">
+      <h1 className="text-3xl font-bold text-center mb-8">
+        Vocabulary Manager
+      </h1>
+      <div className="max-w-4xl mx-auto">
+        {/* Form Section */}
+        <form
+          onSubmit={handleSubmit}
+          className="bg-white p-6 rounded-lg shadow-md mb-8"
+        >
+          <h2 className="text-xl font-semibold mb-4">Add/Edit Vocabulary</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Form fields */}
+            <div>
+              <label className="block text-sm font-medium mb-1">Category</label>
+              <select
+                name="idCategorys"
+                value={formData.idCategorys}
+                onChange={handleChange}
+                className="w-full p-2 border rounded"
+                required
+              >
+                <option value="">Select Category</option>
+                {categorys &&
+                  categorys.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name} - {category.vocabType}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Title</label>
+              <input
+                type="text"
+                name="title"
+                value={formData.title}
+                onChange={handleChange}
+                className="w-full p-2 border rounded"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Image</label>
+              <input
+                type="file"
+                name="image"
+                onChange={handleImageChange}
+                className="w-full p-2 border rounded"
+              />
+              {imagePreview && (
+                <img
+                  src={imagePreview}
+                  alt="Preview"
+                  className="mt-2 w-20 h-20 object-cover rounded"
+                />
+              )}
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Type</label>
+              <select
+                name="types"
+                value={formData.types}
+                onChange={handleChange}
+                className="w-full p-2 border rounded"
+                required
+              >
+                <option value="">Select Label</option>
+                <option value="Easy">Easy</option>
+                <option value="Medium">Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">
+                Who Takes
+              </label>
+              <input
+                type="text"
+                name="forWhom"
+                value={formData.forWhom}
+                onChange={handleChange}
+                className="w-full p-2 border rounded"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">
+                Number of Words
+              </label>
+              <input
+                type="number"
+                name="numberOfWords"
+                value={formData.numberOfWords}
+                onChange={handleChange}
+                className="w-full p-2 border rounded"
+                required
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            className="mt-4 w-full bg-blue-500 text-white p-2 rounded hover:bg-blue-600"
+            disabled={loading}
+          >
+            {loading ? "Loading..." : editId ? "Update" : "Save"}
+          </button>
+        </form>
+
+        {/* Vocabulary List Section */}
+        <div className="bg-white p-6 rounded-lg shadow-md">
+          <h2 className="text-xl font-semibold mb-4">Vocabulary List</h2>
+          <table className="w-full">
+            <thead>
+              <tr>
+                <th className="text-left p-2">Title</th>
+                <th className="text-left p-2">Category</th>
+                <th className="text-left p-2">VocabType</th>
+                <th className="text-left p-2">Label</th>
+                <th className="text-left p-2">Who Takes</th>
+                <th className="text-left p-2">Number of Words</th>
+                <th className="text-left p-2">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {vocabularies.map((vocab) => (
+                <tr key={vocab.id} className="border-b hover:bg-gray-100">
+                  <td className="p-2">{vocab.title}</td>
+                  <td className="p-2">{vocab.category}</td>
+                  <td className="p-2">{vocab.vocabType}</td>
+                  <td className="p-2">{vocab.label}</td>
+                  <td className="p-2">{vocab.whoTakes}</td>
+                  <td className="p-2">{vocab.numberOfWords}</td>
+                  <td className="p-2">
+                    <button
+                      onClick={() => updateConfirmationDialog(vocab)}
+                      className="text-yellow-600 hover:text-yellow-700 mr-2"
+                      disabled={loading}
+                    >
+                      Update
+                    </button>
+                    <button
+                      onClick={() => deleteConfirmationDialog(vocab.id)}
+                      className="text-red-500 hover:text-red-600"
+                      disabled={loading}
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Update Confirmation Dialog */}
+      {updateDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
+          <div className="bg-white p-6 rounded-lg shadow-lg">
+            <h2 className="text-xl font-semibold mb-4">Confirm Update</h2>
+            <p className="mb-4">
+              Are you sure you want to update this vocabulary?
+            </p>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setUpdateDialog(false)}
+                className="bg-gray-500 text-white p-2 rounded mr-2 hover:bg-gray-600"
+                disabled={loading}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  handleEdit(selectedVocab);
+                  setUpdateDialog(false);
+                }}
+                className="bg-blue-500 text-white p-2 rounded hover:bg-blue-600"
+                disabled={loading}
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      {deleteDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
+          <div className="bg-white p-6 rounded-lg shadow-lg">
+            <h2 className="text-xl font-semibold mb-4">Confirm Delete</h2>
+            <p className="mb-4">
+              Are you sure you want to delete this vocabulary?
+            </p>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setDeleteDialog(false)}
+                className="bg-gray-500 text-white p-2 rounded mr-2 hover:bg-gray-600"
+                disabled={loading}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  handleDelete(selectedVocab);
+                  setDeleteDialog(false);
+                }}
+                className="bg-red-500 text-white p-2 rounded hover:bg-red-600"
+                disabled={loading}
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default VocabularySetup;

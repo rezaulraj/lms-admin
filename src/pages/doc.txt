@@ -1,0 +1,27 @@
+{selectedFiles.map((file, index) => (
+                <div key={index} className="flex-shrink-0 mb-4">
+                  {file.type === "image" && (
+                    <img
+                      src={file.url}
+                      alt={file.name}
+                      className="w-[20rem] h-[15rem] rounded-md p-1"
+                    />
+                  )}
+                  {file.type === "video" && (
+                    <video
+                      src={file.url}
+                      controls
+                      className="w-[20rem] h-[15rem] rounded-md p-1"
+                    />
+                  )}
+                  {file.type === "application" && (
+                    <embed
+                      src={file.url}
+                      type="application/pdf"
+                      width="20rem"
+                      height="300px"
+                      className="rounded-md p-1"
+                    />
+                  )}
+                </div>
+              ))}
